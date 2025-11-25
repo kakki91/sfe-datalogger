@@ -75,6 +75,91 @@ bool sfeDLWebServer::checkAuthState(AsyncWebServerRequest *request)
 }
 
 //-------------------------------------------------------------------------
+// Broadcast live sensor values to all websocket clients
+//-------------------------------------------------------------------------
+void sfeDLWebServer::sendLiveData()
+{
+    if (!_pWebSocket)
+        return;
+
+    DynamicJsonDocument jDoc(4096);
+    jDoc["ts"] = (uint64_t)time(nullptr);
+
+    JsonArray ja = jDoc.createNestedArray("devices");
+
+    // Iterate devices
+    flxDeviceContainer devs = flux.connectedDevices();
+    for (auto device : devs)
+    {
+        // Skip devices without output params
+        if (device->nOutputParameters() == 0)
+            continue;
+
+        JsonObject jDev = ja.createNestedObject();
+        jDev["name"] = device->name();
+
+        JsonObject jParams = jDev.createNestedObject("params");
+
+        // get output parameters - skip arrays
+        auto &plist = device->getOutputParameters();
+        for (auto p : plist)
+        {
+            if (!p || !p->enabled())
+                continue;
+
+            // skip arrays
+            if (p->flags() & 0x01)
+                continue;
+
+            const char *pname = p->name();
+            if (!pname)
+                continue;
+
+            // accessor() returns a pointer to the concrete parameter (scalar)
+            flxParameterOut *acc = p->accessor();
+            if (!acc)
+                continue;
+
+            // cast to scalar/out interface so we can call type-specific getters
+            flxParameterOutScalar *ps = static_cast<flxParameterOutScalar *>(acc);
+
+            switch (p->type())
+            {
+            case flxTypeBool:
+                jParams[pname] = ps->getBool();
+                break;
+            case flxTypeUInt8:
+            case flxTypeUInt16:
+            case flxTypeUInt32:
+                jParams[pname] = ps->getUInt32();
+                break;
+            case flxTypeInt8:
+            case flxTypeInt16:
+            case flxTypeInt32:
+                jParams[pname] = ps->getInt32();
+                break;
+            case flxTypeFloat:
+                jParams[pname] = ps->getFloat();
+                break;
+            case flxTypeDouble:
+                jParams[pname] = ps->getDouble();
+                break;
+            case flxTypeString:
+                jParams[pname] = ps->getString();
+                break;
+            default:
+                jParams[pname] = ps->getString();
+                break;
+            }
+        }
+    }
+
+    std::string s;
+    serializeJson(jDoc, s);
+    _pWebSocket->textAll(s.c_str());
+}
+
+//-------------------------------------------------------------------------
 /**
  * @brief      Called to setup the internal web server
  *
@@ -164,6 +249,17 @@ bool sfeDLWebServer::setupServer(void)
 
         FS theFS = _fileSystem->fileSystem();
         request->send(theFS, theFile.c_str(), "text/plain", true);
+    });
+
+    // Compact live sensor page (minified) — subscribes to websocket ty==2
+    static const char *liveHTML = R"literal(<!doctype html><meta charset="utf-8"><title>Live</title><style>body{font-family:Arial,Helvetica,sans-serif;margin:8px;color:#222}h1{font-size:18px}#s{color:#666;margin-bottom:8px}.g{display:flex;flex-wrap:wrap;gap:8px}.c{border:1px solid #ddd;border-radius:6px;padding:8px;width:300px;box-shadow:0 1px 2px rgba(0,0,0,0.04)}.c h2{font-size:14px;margin:0 0 6px 0}.t{width:100%;border-collapse:collapse}.n{width:60%;font-weight:600;padding:3px 6px}.v{width:40%;text-align:right;padding:3px 6px;color:#111}.ts{font-size:12px;color:#888;margin-bottom:6px}.e{color:#888;font-style:italic}</style><body><h1>Live Sensor Data</h1><div id="s">Connecting…</div><div id="ct" class="g"></div><script>var ws=new WebSocket('ws://'+location.host+'/ws'),ct=document.getElementById('ct'),s=document.getElementById('s');function mk(d){var c=document.createElement('div');c.className='c';var h=document.createElement('h2');h.textContent=d.name||'Device';c.appendChild(h);var ts=document.createElement('div');ts.className='ts';ts.textContent=d.ts?new Date(d.ts*1e3).toLocaleString():'';c.appendChild(ts);var p=d.params||{};var k=Object.keys(p);if(!k.length){var e=document.createElement('div');e.className='e';e.textContent='No scalar parameters';c.appendChild(e);return c;}var t=document.createElement('table');t.className='t';k.forEach(function(n){var r=document.createElement('tr');var a=document.createElement('td');a.className='n';a.textContent=n;var b=document.createElement('td');b.className='v';b.textContent=String(p[n]);r.appendChild(a);r.appendChild(b);t.appendChild(r);});c.appendChild(t);return c}ws.onopen=function(){s.textContent='Connected — subscribing';ws.send(JSON.stringify({ty:2,action:'subscribe'}));};ws.onmessage=function(e){try{var o=JSON.parse(e.data);s.textContent='Last update: '+(o.ts?new Date(o.ts*1e3).toLocaleString():new Date().toLocaleString());ct.innerHTML='';if(!o.devices||!o.devices.length){var p=document.createElement('div');p.className='e';p.textContent='No devices connected';ct.appendChild(p);return;}o.devices.forEach(function(d){d.ts=d.ts||o.ts;ct.appendChild(mk(d));});}catch(ex){console.log('live parse',ex)}};ws.onclose=function(){s.textContent='Disconnected'};window.addEventListener('beforeunload',function(){if(ws&&ws.readyState===1)ws.send(JSON.stringify({ty:2,action:'unsubscribe'}));});</script></body></html>)literal";
+
+    _pWebServer->on("/live", HTTP_GET, [this](AsyncWebServerRequest *request) {
+        if (!checkAuthState(request))
+            return;
+        _loginTicks = millis();
+        request->send(200, "text/html", liveHTML);
+        flxSendEvent(flxEvent::kOnSystemActivity);
     });
 
     flxLog_I(F("%s: Web server started"), name());
@@ -266,6 +362,41 @@ void sfeDLWebServer::onEventDerived(AsyncWebSocket *server, AsyncWebSocketClient
                 }
                 else
                     client->text("{\"count\":0}");
+            }
+            else if (!jMSG.isNull() && jMSG["ty"].as<uint>() == 2)
+            {
+                // Live subscribe/unsubscribe messages
+                if (jMSG["action"].isNull())
+                {
+                    client->text("{\"status\":\"error\",\"msg\":\"no action\"}");
+                }
+                else
+                {
+                    const char *act = jMSG["action"].as<const char *>();
+                    if (strcmp(act, "subscribe") == 0)
+                    {
+                        _liveClients++;
+                        if (_liveClients == 1)
+                        {
+                            // start periodic live job
+                            _jobLive.setup("live", 1000, this, &sfeDLWebServer::sendLiveData);
+                            flxAddJobToQueue(_jobLive);
+                        }
+                        client->text("{\"status\":\"ok\"}");
+                    }
+                    else if (strcmp(act, "unsubscribe") == 0)
+                    {
+                        if (_liveClients > 0)
+                            _liveClients--;
+                        if (_liveClients == 0)
+                        {
+                            flxRemoveJobFromQueue(_jobLive);
+                        }
+                        client->text("{\"status\":\"ok\"}");
+                    }
+                    else
+                        client->text("{\"status\":\"error\",\"msg\":\"unknown action\"}");
+                }
             }
             // update activity...
             _loginTicks = millis();

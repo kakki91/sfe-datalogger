@@ -20,7 +20,7 @@
 #include <ArduinoJson.h>
 
 // Testing
-#include <ESPAsyncWebSrv.h>
+#include <ESPAsyncWebServer.h>
 
 class sfeDLWebServer : public flxActionType<sfeDLWebServer>
 {
@@ -218,4 +218,8 @@ class sfeDLWebServer : public flxActionType<sfeDLWebServer>
     bool _bDoLogout;
 
     flxJob _jobCheckLogin;
+    // Job for sending live sensor data when clients subscribe
+    flxJob _jobLive;
+    int _liveClients = 0;
+    void sendLiveData();
 };
