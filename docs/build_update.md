@@ -21,7 +21,7 @@ arduino-cli config init --additional-urls "https://raw.githubusercontent.com/esp
 
 arduino-cli core update-index
 
-arduino-cli core install esp32:esp32
+arduino-cli core install esp32:esp32@2.0.14
 ```
 
 ### Install the *flux sdk*
@@ -31,7 +31,7 @@ The flux sdk is used to create a custom Arduino Library called ```SparkFun_DataL
 First steps is to download the flux-sdk on your machine - which is cloned from github.
 
 ```sh
-git clone git@github.com:sparkfun/flux-sdk.git
+git clone git@github.com:kakki91/flux-sdk.git
 ```
 
 The normal location is to set install the flux-sdk in the same directory as the ```sfe-dataloger``` (this) repository was installed.  If you install it some other location, set the flux-sdk path using the FLUX_SDK_PATH environment variable. This is easily done by cd'ing into the flux-sdk root directory and executing the following command:
@@ -65,7 +65,7 @@ Now run CMake with the following command:
 cmake ..
 ```
 
-This will create an Arduino library called ```SparkFun_DataLoggerIoT``` in the root directory of the sfe-datalogger repository. Once completed, you can delete the build directory, and build the datalogger firmware.
+This will create an Arduino library called ```SparkFun_Flux``` in the root directory of the sfe-datalogger repository. Once completed, you can delete the build directory, and build the datalogger firmware.
 
 ### Build the Firmware
 
@@ -80,7 +80,7 @@ arduino-cli compile --fqbn esp32:esp32:esp32 \
             --build-property build.partitions=partitions \
             --build-property build.flash_mode=dio \
             --build-property build.flash_freq=80m \
-            --export-binaries --clean --library `pwd`/SparkFun_DataLoggerIoT 
+            --export-binaries --clean --library `pwd`/SparkFun_Flux
 ```
 
 Note:

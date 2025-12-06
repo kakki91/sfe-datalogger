@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Marine Shaft Power Meter</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            color: #fff;
+        }
+
+        .container {
+            max-width: 1400px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .board-id {
+            text-align: center;
+            font-size: 0.9em;
+            color: rgba(255, 255, 255, 0.6);
+            margin-bottom: 30px;
+        }
+
+        .controls {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: max-height 0.35s ease;
+            overflow: hidden;
+            max-height: 500px;
+        }
+
+        .controls.hidden {
+            max-height: 0;
+            padding: 0px;
+            border-radius: 0px;
+            margin-bottom: 0px;
+            border: 0px;
+        }
+        
+        .toggle-btn {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            color: #fff;
+            padding: 12px 22px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1.05em;
+            font-weight: 500;
+            backdrop-filter: blur(8px);
+            transition: all 0.25s ease;
+        }
+        
+        .toggle-btn:hover {
+            background: rgba(255, 255, 255, 0.25);
+            transform: translateY(-2px);
+        }
+        
+        .toggle-btn:active {
+            background: rgba(255, 255, 255, 0.18);
+            transform: translateY(0px);
+        }
+
+        .input-group {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .input-group .control-row {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 10px;
+        }
+
+        .input-group label {
+            font-size: 14px;
+            margin-bottom: 4px;
+        }
+
+        .input-group input {
+            padding: 6px;
+            font-size: 14px;
+            border-radius: 4px;
+            border: 1px solid #555;
+        }
+
+        label {
+            font-size: 1.1em;
+            font-weight: 500;
+        }
+
+        input[type="number"] {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 5px;
+            font-size: 1em;
+            width: 150px;
+            background: rgba(255, 255, 255, 0.9);
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .gauges {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .gauge-container {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 30px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .gauge-title {
+            font-size: 1.5em;
+            margin-bottom: 20px;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        canvas {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .gauge-value {
+            font-size: 1.5em;
+            margin-top: 10px;
+            font-weight: bold;
+            color: #4fc3f7;
+        }
+
+        .power-display {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 40px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .power-value {
+            font-size: 4em;
+            font-weight: bold;
+            margin: 20px 0;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            color: #ffd700;
+        }
+
+        .power-unit {
+            font-size: 1.5em;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .side-info {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .info-panel {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .info-title {
+            font-size: 1.2em;
+            margin-bottom: 15px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .info-grid {
+            display: grid;
+            gap: 10px;
+        }
+
+        .info-item {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 12px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .info-label {
+            font-size: 0.85em;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .info-value {
+            font-size: 1.1em;
+            font-weight: bold;
+            color: #4fc3f7;
+        }
+
+        .status {
+            text-align: center;
+            padding: 10px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+            font-weight: 500;
+        }
+
+        .status.connected {
+            background: rgba(46, 204, 113, 0.3);
+        }
+
+        .status.disconnected {
+            background: rgba(231, 76, 60, 0.3);
+        }
+
+        @media (max-width: 1200px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .gauges {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 1.8em;
+            }
+            
+            .power-value {
+                font-size: 2.5em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>⚙️ Marine Shaft Power Meter</h1>
+
+        <div class="status disconnected" id="status">Disconnected - Waiting for data...</div>
+
+        <div class="main-grid">
+            <div class="gauges">
+                <div class="gauge-container">
+                    <div class="gauge-title">RPM</div>
+                    <canvas id="rpmGauge" width="300" height="200"></canvas>
+                    <div class="gauge-value" id="rpmValue">0</div>
+                </div>
+
+                <div class="gauge-container">
+                    <div class="gauge-title">Torque</div>
+                    <canvas id="torqueGauge" width="300" height="200"></canvas>
+                    <div class="gauge-value" id="torqueValue">0 Nm</div>
+                </div>
+
+                <div class="gauge-container" style="grid-column: 1 / -1;">
+                    <div class="gauge-title">Shaft Power</div>
+                    <div class="power-value" id="powerValue">0.00</div>
+                    <div class="power-unit">Watts</div>
+                </div>
+            </div>
+
+            <div class="side-info">
+                <div class="info-panel">
+                    <div class="info-title">🔋 Battery</div>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <span class="info-label">Voltage</span>
+                            <span class="info-value" id="batteryVoltage">-- V</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Charge</span>
+                            <span class="info-value" id="batteryCharge">-- %</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Change Rate</span>
+                            <span class="info-value" id="batteryRate">-- %/hr</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="info-panel">
+                    <div class="info-title">🕐 Time</div>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <span class="info-label">Date</span>
+                            <span class="info-value" id="datetime">--</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <button id="toggleControlsBtn" class="toggle-btn">Hide Controls</button>
+                
+                <div class="controls">
+                  <div class="input-group">
+                    <div class="control-row">
+                      <label for="scalingFactor">Torque Scaling Factor:</label>
+                      <input type="number" id="scalingFactor" value="1.0" step="0.01" min="0">
+                    </div>
+
+                    <div class="control-row">
+                      <label for="weightOffset">Weight Offset:</label>
+                      <input type="number" id="weightOffset" value="0.0" step="0.01">
+                    </div>
+
+                    <div class="control-row">
+                      <label for="maxRPM">Max RPM:</label>
+                      <input type="number" id="maxRPM" value="200" step="1">
+                    </div>
+
+                    <div class="control-row">
+                        <label for="maxTorque">Max Torque:</label>
+                        <input type="number" id="maxTorque" value="20000" step="1">
+                    </div>
+                  </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let scalingFactor = 1.0;
+        let weightOffset = 0.0;
+        let maxRPM = 200;
+        let maxTorque = 20000;
+
+        // Update scaling factor
+        document.getElementById('scalingFactor').addEventListener('input', (e) => {
+            scalingFactor = parseFloat(e.target.value) || 1.0;
+        });
+
+        // Update weight offset
+        document.getElementById('weightOffset').addEventListener('input', (e) => {
+            weightOffset = parseFloat(e.target.value) || 0.0;
+        });
+
+        // Update Max RPM
+        document.getElementById('maxRPM').addEventListener('input', (e) => {
+            maxRPM = parseFloat(e.target.value) || 0;
+        });
+
+        // Update Max Torque
+        document.getElementById('maxTorque').addEventListener('input', (e) => {
+            maxTorque = parseFloat(e.target.value) || 0;
+        });
+
+        // Toggle controls visibility
+        const controlsDiv = document.querySelector('.controls');
+        const toggleBtn = document.getElementById('toggleControlsBtn');
+        
+        toggleBtn.addEventListener('click', () => {
+            controlsDiv.classList.toggle('hidden');
+            toggleBtn.textContent = controlsDiv.classList.contains('hidden')
+                ? 'Show Controls'
+                : 'Hide Controls';
+        });
+
+        // Gauge drawing function
+        function drawGauge(canvas, value, maxValue, color) {
+            const ctx = canvas.getContext('2d');
+            const width = canvas.width;
+            const height = canvas.height;
+            const centerX = width / 2;
+            const centerY = height - 20;
+            const radius = Math.min(width, height) * 0.7 / 2;
+
+            // Clear canvas
+            ctx.clearRect(0, 0, width, height);
+
+            // Draw gauge background arc
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius, Math.PI, 2 * Math.PI);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+            ctx.lineWidth = 25;
+            ctx.stroke();
+
+            // Draw value arc with gradient
+            const normalizedValue = Math.min(value / maxValue, 1);
+            const angle = Max(0, Math.PI + normalizedValue * Math.PI);
+            
+            const gradient = ctx.createLinearGradient(0, 0, width, 0);
+            gradient.addColorStop(0, color);
+            gradient.addColorStop(1, color + 'cc');
+            
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius, Math.PI, angle);
+            ctx.strokeStyle = gradient;
+            ctx.lineWidth = 25;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+
+            // Draw tick marks
+            for (let i = 0; i <= 10; i++) {
+                const tickAngle = Math.PI + (i / 10) * Math.PI;
+                const tickStart = radius - 15;
+                const tickEnd = i % 5 === 0 ? radius - 30 : radius - 22;
+                
+                ctx.beginPath();
+                ctx.moveTo(
+                    centerX + Math.cos(tickAngle) * tickStart,
+                    centerY + Math.sin(tickAngle) * tickStart
+                );
+                ctx.lineTo(
+                    centerX + Math.cos(tickAngle) * tickEnd,
+                    centerY + Math.sin(tickAngle) * tickEnd
+                );
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+                ctx.lineWidth = i % 5 === 0 ? 3 : 1;
+                ctx.stroke();
+            }
+
+            // Draw center circle
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 12, 0, 2 * Math.PI);
+            ctx.fillStyle = '#2c3e50';
+            ctx.fill();
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Draw needle
+            const needleAngle = Max(0, Math.PI + normalizedValue * Math.PI);
+            ctx.beginPath();
+            ctx.moveTo(centerX, centerY);
+            ctx.lineTo(
+                centerX + Math.cos(needleAngle) * (radius - 20),
+                centerY + Math.sin(needleAngle) * (radius - 20)
+            );
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+        }
+
+        // Process incoming data
+        function processData(data) {
+            try {
+                // Convert device array → dictionary for easy access
+                const deviceMap = {};
+                (data.devices || []).forEach(dev => {
+                    deviceMap[dev.name] = dev.params || {};
+                });
+
+                // Gyroscope → RPM
+                const gyroX = deviceMap.ISM330?.["Gyro X (milli-dps)"] || 0;
+                const gyroY = deviceMap.ISM330?.["Gyro Y (milli-dps)"] || 0;
+                const gyroZ = deviceMap.ISM330?.["Gyro Z (milli-dps)"] || 0;
+                const gyroMagnitude = Math.sqrt(gyroX**2 + gyroY**2 + gyroZ**2);
+                const rpm = gyroMagnitude / 6000;
+
+                // Weight → torque
+                const weight = deviceMap.NAU7802?.Weight || 0;
+                const torque = (weight - weightOffset) * scalingFactor;
+
+                // Power
+                const power = torque * 2 * Math.PI * rpm / 60;
+
+                // Update gauges
+                drawGauge(document.getElementById('rpmGauge'), rpm, maxRPM, '#4fc3f7');
+                drawGauge(document.getElementById('torqueGauge'), torque, maxTorque, '#ff6b6b');
+
+                // Update text numbers
+                document.getElementById('rpmValue').textContent = rpm.toFixed(2);
+                document.getElementById('torqueValue').textContent = torque.toFixed(2) + ' Nm';
+                document.getElementById('powerValue').textContent = power.toFixed(2);
+
+                // Battery info
+                if (deviceMap.MAX17048) {
+                    document.getElementById('batteryVoltage').textContent = deviceMap.MAX17048["Voltage (V)"].toFixed(2) + ' V';
+                    document.getElementById('batteryCharge').textContent = deviceMap.MAX17048["State Of Charge (%)"].toFixed(1) + ' %';
+                    document.getElementById('batteryRate').textContent = deviceMap.MAX17048["Change Rate (%/hr)"].toFixed(1) + ' %/hr';
+                }
+
+                // Time display
+                const dt = deviceMap.RV8803?.["Read ISO8601 DateTime (YYYY-MM-DDTHH:MM:SS)"];
+                if (dt) document.getElementById('datetime').textContent = dt.replace('T', ' ');
+
+                // Status
+                document.getElementById('status').className = 'status connected';
+                document.getElementById('status').textContent = 'Connected - Live Data';
+
+            } catch (error) {
+                console.error('Error processing data:', error);
+            }
+        }
+
+
+        function connectWebSocket() {
+            const ws = new WebSocket('ws://' + location.host + '/ws');
+
+            ws.onopen = () => {
+                document.getElementById('status').className = 'status connected';
+                document.getElementById('status').textContent = 'Connected - Subscribing';
+                ws.send(JSON.stringify({ ty: 2, action: "subscribe" }));
+            };
+            
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                processData(data);
+            };
+            
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+                document.getElementById('status').className = 'status disconnected';
+                document.getElementById('status').textContent = 'Connection error';
+            };
+            
+            ws.onclose = () => {
+                document.getElementById('status').className = 'status disconnected';
+                document.getElementById('status').textContent = 'Disconnected - Reconnecting...';
+                setTimeout(connectWebSocket, 3000);
+            };
+
+            window.addEventListener("beforeunload", () => {
+                if (ws && ws.readyState === 1) {
+                    ws.send(JSON.stringify({ ty: 2, action: "unsubscribe" }));
+                }
+            });
+        }
+
+        // Initialize WebSocket connection
+        connectWebSocket();
+    </script>
+</body>
+</html>

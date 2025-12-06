@@ -167,6 +167,8 @@ sfeDataLogger::sfeDataLogger()
 
     // app key
     flux.setAppToken(_app_jump, sizeof(_app_jump));
+
+    _wifiConnection.setDelayedStartup(true);
 }
 
 //---------------------------------------------------------------------------
@@ -688,6 +690,8 @@ bool sfeDataLogger::onStart()
     }
 
     boot_count++;
+
+    _wifiConnection.connect();
 
     // Logging is done at an interval - using an interval timer.
     // Connect logger to the timer event
